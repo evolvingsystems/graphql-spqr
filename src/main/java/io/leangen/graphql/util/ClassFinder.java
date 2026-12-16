@@ -29,7 +29,7 @@ public class ClassFinder {
     public final static Predicate<ClassInfo> CONCRETE = info -> !info.isAbstract() && !info.isInterface();
 
     public final static Predicate<ClassInfo> NON_IGNORED = info ->
-            info.getAnnotations().directOnly().stream().noneMatch(ann -> ann.getName().equals(GraphQLIgnore.class.getName()));
+            info.getDirectAnnotations().stream().noneMatch(ann -> ann.getName().equals(GraphQLIgnore.class.getName()));
 
     public final static Predicate<ClassInfo> PUBLIC = ClassInfo::isPublic;
 
@@ -67,9 +67,11 @@ public class ClassFinder {
         String[] scanPackages = Utils.emptyIfNull(packages);
         String cacheKey = Arrays.stream(scanPackages).sorted().collect(Collectors.joining());
         ScanResult scanResults = cache.computeIfAbsent(cacheKey, k -> new ClassGraph()
+                .enableNonSystemModules()
+                .enableClasspath()
                 .acceptPackages(packages)
-                .enableAllInfo()
-                .initializeLoadedClasses()
+                .enableClassInfo()
+                .enableAnnotationInfo()
                 .scan());
         try {
             return scanResults.getAllClasses().stream()
@@ -95,18 +97,27 @@ public class ClassFinder {
         return Stream.of(subType);
     }
 
-    private static Stream<Class<?>> loadClass(ClassInfo classInfo, Class superType) {
+    private static Stream<Class<?>> loadClass(ClassInfo classInfo, Class<?> superType) {
         try {
             return Stream.of(Class.forName(classInfo.getName(), true, superType.getClassLoader()));
         } catch (ClassNotFoundException e) {
             log.warn(String.format("Auto discovered class %s could not be loaded using the same loader that loaded %s." +
-                    " Trying other loaders... For details see %s",
+                    " Trying the thread context and ClassFinder class loaders... For details see %s",
                     classInfo.getName(), superType.getName(), Urls.Errors.IMPLEMENTATION_CLASS_LOADING_FAILED));
-        }
-        try {
-            return Stream.of(classInfo.loadClass());
-        } catch (Exception e) {
-            log.error("Auto discovered type " + classInfo.getName() + " failed to load and will be ignored", e);
+            ClassNotFoundException loadingException = e;
+            ClassLoader[] classLoaders = {
+                    Thread.currentThread().getContextClassLoader(),
+                    ClassFinder.class.getClassLoader()
+            };
+            for (ClassLoader classLoader : classLoaders) {
+                try {
+                    return Stream.of(Class.forName(classInfo.getName(), true, classLoader));
+                } catch (ClassNotFoundException loaderException) {
+                    loadingException = loaderException;
+                }
+            }
+            log.error("Auto discovered type " + classInfo.getName()
+                    + " failed to load using the available class loaders and will be ignored", loadingException);
             return Stream.empty();
         }
     }
