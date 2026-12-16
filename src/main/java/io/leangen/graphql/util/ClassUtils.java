@@ -884,6 +884,7 @@ public class ClassUtils {
     private static Annotation[] getMergedAnnotations(AnnotatedType... types) {
         return Arrays.stream(types)
                 .flatMap(type -> Arrays.stream(type.getAnnotations()))
+                .filter(annotation -> !annotation.annotationType().getName().startsWith("jdk.internal."))
                 .distinct()
                 .toArray(Annotation[]::new);
     }

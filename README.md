@@ -31,6 +31,7 @@ GraphQL SPQR aims to make it dead simple to add a GraphQL API to _any_ Java proj
 * Allows rapid prototyping and iteration (no boilerplate)
 * Easily used in legacy projects with no changes to the existing code base
 * Has very few dependencies
+* Requires JDK 25 or newer
 
 ## Code-first approach
 

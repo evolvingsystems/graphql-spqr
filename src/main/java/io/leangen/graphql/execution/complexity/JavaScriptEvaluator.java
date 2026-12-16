@@ -12,7 +12,10 @@ public class JavaScriptEvaluator extends AbstractComplexityFunction {
 
     public JavaScriptEvaluator() {
         ScriptEngineManager manager = new ScriptEngineManager();
-        this.engine = manager.getEngineByName("JavaScript");
+        this.engine = manager.getEngineByName("rhino");
+        if (engine == null) {
+            throw new IllegalStateException("Rhino JavaScript engine is not available");
+        }
     }
 
     @Override
